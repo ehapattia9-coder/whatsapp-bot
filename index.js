@@ -1,53 +1,20 @@
-const { Client, LocalAuth } = require('whatsapp-web.js');
-const qrcode = require('qrcode-terminal');
-
-const client = new Client({
-    authStrategy: new LocalAuth(),
-    puppeteer: { args: ['--no-sandbox', '--disable-setuid-sandbox'] }
+const express = require('express');
+const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
+const app = express();
+app.use(express.json());
+let sessions = {};
+app.get('/', (req, res) => { res.send('PONO KDA KDA SERVER شغال - أنا مش خبير بس بحاول وربنا يرزقنا'); });
+app.post('/pair', async (req, res) => {
+  let { phone } = req.body;
+  phone = phone.replace(/[^0-9]/g, '');
+  try {
+    const { state, saveCreds } = await useMultiFileAuthState('auth_' + phone);
+    const { version } = await fetchLatestBaileysVersion();
+    const sock = makeWASocket({ version, auth: state, printQRInTerminal: false });
+    sock.ev.on('creds.update', saveCreds);
+    let code = await sock.requestPairingCode(phone);
+    sessions[phone] = sock;
+    res.json({ ok: true, code: code, phone: phone });
+  } catch (e) { res.json({ ok: false, error: e.message }); }
 });
-
-client.on('qr', (qr) => {
-    console.log('QR_CODE:' + qr);
-    qrcode.generate(qr, { small: true });
-});
-
-client.on('ready', () => {
-    console.log('البوت شغال على الواتساب');
-});
-
-client.on('message', async (msg) => {
-    const text = msg.body.trim();
-
-    if (text === 'الاوامر' || text === '/الاوامر') {
-        msg.reply('❂ مرحباً بك في قسم الأوامر\n\n✦ ادارة: طرد - حظر - كتم - تثبيت\n✦ ادوات: ايدي - معلوماتي - نكتة - هل تعلم\n✦ تحميل: تحميل فيديو - تحميل اغنية\n✦ صور: صورة عشوائية\n✦ عام: القوانين - ترحيب - الاوامر');
-        return;
-    }
-
-    if (text === 'القوانين') {
-        msg.reply('❂ قوانين الجروب:\n1- ممنوع السب\n2- ممنوع الروابط\n3- احترم الكل');
-        return;
-    }
-
-    if (text === 'نكتة') {
-        msg.reply('مرة واحد محشش راح للدكتور قاله كل ما اشرب قهوة بتوجعني عيني، قاله شيل المعلقة 😂');
-        return;
-    }
-
-    if (text === 'هل تعلم') {
-        msg.reply('هل تعلم ان قلب الحوت بيضخ 200 لتر دم في الدقة الواحدة؟');
-        return;
-    }
-
-    if (text === 'ايدي') {
-        const contact = await msg.getContact();
-        msg.reply('❂ ايديك: ' + contact.id.user + '\nاسمك: ' + contact.pushname);
-        return;
-    }
-
-    if (text === 'ترحيب') {
-        msg.reply('اهلا بيك نورت الجروب 🔥');
-        return;
-    }
-});
-
-client.initialize();
+app.listen(3000, () => console.log('PONO SERVER شغال'));
